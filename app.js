@@ -1,4 +1,5 @@
-/* app.js - v1.2.30
+/* app.js - v1.2.31
+ * v1.2.31: 학교·학년·반별 시간표 추가 설정 분리 및 홈 조회 고정.
  * 홈: 급식/시간표 2열(PC 동일 높이) + 다가오는 일정 PC 최대 8개·모바일 최대 5개.
  * v1.2.30: 교실 모드 종료 시각 판정 수정, 기본 앱 동작 변경 없음.
  * v1.2.29: 교실 화면 영역 조정으로 기존 app.js 동작 유지.
@@ -1484,7 +1485,8 @@ let timetableLocationRules = [];
 let timetableOverrides = [];
 
 const isDefaultClassConfig = (config=TIMETABLE_DEFAULTS)=>
-  String(config.grade) === String(TIMETABLE_DEFAULTS.grade)
+  String(config.schoolName).trim() === TIMETABLE_DEFAULTS.schoolName
+  && String(config.grade) === String(TIMETABLE_DEFAULTS.grade)
   && String(config.classNm) === String(TIMETABLE_DEFAULTS.classNm);
 
 const getAlternateSubject = (subject, config=TIMETABLE_DEFAULTS)=>{
@@ -1664,7 +1666,8 @@ const sortTimetableRows = (rows=[])=>{
   return [...rows].sort((a,b)=> parseInt(a.PERIO||a.ORD||'0') - parseInt(b.PERIO||b.ORD||'0'));
 };
 
-const renderTTWeek = (items=[])=>{
+const renderTTWeek = (items=[], timetableConfig)=>{
+  const useClassSettings = isDefaultClassConfig(timetableConfig);
   ttList.innerHTML = '';
 
   if(!items.length){
@@ -1691,11 +1694,10 @@ const renderTTWeek = (items=[])=>{
       const li = el('li',{class:'task'});
       const perio = r.PERIO || r.ORD || '';
       const name  = r.ITRT_CNTNT || r.SUBJECT || r.TI_NM || '';
-      const timetableConfig = { grade: ttGrade?.value, classNm: ttClass?.value };
       const alternate = getAlternateSubject(name, timetableConfig);
       const location = getTimetableLocation(name, timetableConfig);
-      const basePerformance = getPerformanceTasksForTimetable(date, perio, name).length > 0;
-      const baseHomework = getHomeworkTasksForTimetable(date, perio, name).length > 0;
+      const basePerformance = useClassSettings && getPerformanceTasksForTimetable(date, perio, name).length > 0;
+      const baseHomework = useClassSettings && getHomeworkTasksForTimetable(date, perio, name).length > 0;
       const alternatePerformance = alternate
         ? getPerformanceTasksForTimetable(date, perio, alternate.alternateSubject).length > 0
         : false;
@@ -1792,7 +1794,7 @@ const loadTodayTimetable = async ()=>{
   }, 100);
 
   try{
-    const rows = await fetchTimetableDay(targetDate);
+    const rows = await fetchTimetableDay(targetDate, TIMETABLE_DEFAULTS);
     clearInterval(elapsedTimer);
     renderTodayTimetable(rows, targetDate, { weekendRedirect });
     todayTimetableMeta.textContent += ` · ${elapsedText()} 소요`;
@@ -1838,7 +1840,7 @@ const loadTimetableWeek = async ({ silent=false }={})=>{
       rows: await fetchTimetableDay(date, config),
     })));
 
-    renderTTWeek(items);
+    renderTTWeek(items, config);
   }catch(e){
     ttList.innerHTML = `<li class="meta">오류: ${escapeHTML(e.message||e)}</li>`;
     console.error('주간 시간표 조회 오류:', e);
