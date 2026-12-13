@@ -1,4 +1,5 @@
-/* classroom.js - v1.2.30
+/* classroom.js - v1.2.35
+ * v1.2.35: 관리자 수정 과목 강조 및 수행/숙제 배지.
  * v1.2.30: 교시 종료 정각부터 다음 수업으로 전환하도록 경계 조건 수정.
  * v1.2.29: 화면 높이에 맞춰 일정 카드의 윗부분을 첫 화면 아래로 배치.\n * v1.2.28: 급식/시간표 좌우 배치와 카드 높이 조정은 HTML/CSS만 변경.
  * 공개 읽기 전용 교실 모드. 기존 app.js와 Worker 코드를 수정하지 않습니다.
@@ -98,7 +99,7 @@ function toDate(value){
  return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);
 }
 function badge(items,date,period,subject,label,cls){
- return matchesTask(items,date,period,subject)?`<span class="badge ${cls}">[${label}]</span>`:'';
+ return matchesTask(items,date,period,subject)?`<span class="badge ${cls}">${label}</span>`:'';
 }
 function applyOverrides(rows,date){
  const result=rows.map(r=>({...r}));
@@ -106,7 +107,7 @@ function applyOverrides(rows,date){
   const p=Number(item.period),index=result.findIndex(x=>Number(x.PERIO||x.ORD)===p);
   if(item.action==='delete'){if(index>=0)result.splice(index,1);continue;}
   if(!String(item.subject||'').trim())continue;
-  const row={...(index>=0?result[index]:{}),PERIO:String(p),ITRT_CNTNT:item.subject,SUBJECT:item.subject,TI_NM:item.subject};
+  const row={...(index>=0?result[index]:{}),PERIO:String(p),ITRT_CNTNT:item.subject,SUBJECT:item.subject,TI_NM:item.subject,_manualOverride:true};
   if(index>=0)result[index]=row;else result.push(row);
  }
  return result.sort((a,b)=>Number(a.PERIO||a.ORD)-Number(b.PERIO||b.ORD));
@@ -120,7 +121,7 @@ function timetableHTML(row,date){
  return `<div class="period" data-period="${p}">
   <span class="period-number">${escapeHTML(p)}교시</span>
   <div class="period-body">
-   <div class="period-name">${escapeHTML(name)}${badge(tasks,date,p,name,'수행','performance')}${badge(homeworks,date,p,name,'숙제','homework')}</div>
+   <div class="period-name"><span${row._manualOverride ? ' class="manual-subject"' : ''}>${escapeHTML(name)}</span>${badge(tasks,date,p,name,'수행','performance')}${badge(homeworks,date,p,name,'숙제','homework')}</div>
    ${place?`<div class="period-location">장소: ${escapeHTML(place)}</div>`:''}
    ${alt?`<div class="period-alternate">${escapeHTML(alt.moveClass||'이동수업')} · ${escapeHTML(aName)}${badge(tasks,date,p,aName,'수행','performance')}${badge(homeworks,date,p,aName,'숙제','homework')}</div>`:''}
   </div><span class="period-time">${time}</span></div>`;
