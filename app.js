@@ -1,4 +1,5 @@
-/* app.js - v1.2.32
+/* app.js - v1.2.33
+ * v1.2.33: D-day 날짜에 요일 추가 및 기간 두 줄 표시.
  * v1.2.32: D-day 배너, 시험 연동 및 관리.
  * v1.2.31: 학교·학년·반별 시간표 추가 설정 분리 및 홈 조회 고정.
  * 홈: 급식/시간표 2열(PC 동일 높이) + 다가오는 일정 PC 최대 8개·모바일 최대 5개.
@@ -2122,8 +2123,16 @@ loadMealAuto();
       const name=el('small');name.textContent=x.name;
       const value=el('strong');value.textContent=label(x);
       value.style.color=x.finished?'#a5b8ce':x.diff<=1?'#e56767':x.diff<=7?'#e89548':x.diff<=14?'#d4ac36':x.diff<=30?'#32a89a':'#91baff';
-      const date=el('time');date.textContent=x.start+(x.end&&x.end!==x.start?' ~ '+x.end:'');
-      card.append(name,value,date);host.append(card);
+      const dates=el('div',{class:'hero-dday-dates'});
+      const appendDate=(key,prefix='')=>{
+        const date=el('time',{datetime:key});
+        const weekday=['일','월','화','수','목','금','토'][new Date(key+'T00:00:00Z').getUTCDay()];
+        date.textContent=prefix+key+' ('+weekday+')';
+        dates.append(date);
+      };
+      appendDate(x.start);
+      if(x.end&&x.end!==x.start)appendDate(x.end,'~ ');
+      card.append(name,value,dates);host.append(card);
     }
   }
   function edit(item){
