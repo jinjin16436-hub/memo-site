@@ -1,4 +1,5 @@
-/* app.js - v1.2.33
+/* app.js - v1.2.34
+ * v1.2.34: 관리자 수정 과목 강조 및 수행/숙제 배지.
  * v1.2.33: D-day 날짜에 요일 추가 및 기간 두 줄 표시.
  * v1.2.32: D-day 배너, 시험 연동 및 관리.
  * v1.2.31: 학교·학년·반별 시간표 추가 설정 분리 및 홈 조회 고정.
@@ -1716,9 +1717,9 @@ const renderTTWeek = (items=[], timetableConfig)=>{
       if(hasHomework) li.classList.add('timetable-homework');
 
       li.innerHTML = `
-        <div class="title">${escapeHTML(perio)}교시 - ${escapeHTML(name)} ${basePerformance ? '<span class="timetable-performance-badge">[수행]</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">[숙제]</span>' : ''}</div>
+        <div class="title"><span${r._manualOverride ? ' class="timetable-manual-subject"' : ''}>${escapeHTML(perio)}교시 - ${escapeHTML(name)}</span> ${basePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</div>
         ${location ? `<div class="meta timetable-location">장소: ${escapeHTML(location)}</div>` : ''}
-        ${alternate ? `<div class="meta">${escapeHTML(alternate.moveClass)} 이동수업: ${escapeHTML(alternate.alternateSubject)} ${alternatePerformance ? '<span class="timetable-performance-badge">[수행]</span>' : ''}${alternateHomework ? '<span class="timetable-homework-badge">[숙제]</span>' : ''}</div>` : ''}
+        ${alternate ? `<div class="meta">${escapeHTML(alternate.moveClass)} 이동수업: ${escapeHTML(alternate.alternateSubject)} ${alternatePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${alternateHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</div>` : ''}
       `;
       ttList.appendChild(li);
     });
@@ -1762,10 +1763,10 @@ const renderTodayTimetable = (rows=[], date=new Date(), { weekendRedirect=false 
     item.innerHTML = `
       <span class="period-no">${escapeHTML(perio)}교시</span>
       <div class="period-subject-wrap">
-        <span class="period-subject" title="${escapeHTML(name)}">${escapeHTML(name)} ${basePerformance ? '<span class="timetable-performance-badge">[수행]</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">[숙제]</span>' : ''}</span>
+        <span class="period-subject" title="${escapeHTML(name)}"><span${r._manualOverride ? ' class="timetable-manual-subject"' : ''}>${escapeHTML(name)}</span> ${basePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</span>
         ${location ? `<small class="period-location">${escapeHTML(location)}</small>` : ''}
         ${alternate ? `
-          <small class="period-alternate">${escapeHTML(alternate.moveClass)} · ${escapeHTML(alternate.alternateSubject)} ${alternatePerformance ? '<span class="timetable-performance-badge">[수행]</span>' : ''}${alternateHomework ? '<span class="timetable-homework-badge">[숙제]</span>' : ''}</small>
+          <small class="period-alternate">${escapeHTML(alternate.moveClass)} · ${escapeHTML(alternate.alternateSubject)} ${alternatePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${alternateHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</small>
         ` : ''}
       </div>
     `;
