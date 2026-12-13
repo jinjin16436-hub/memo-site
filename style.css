@@ -1,4 +1,5 @@
-/* ===== style.css (v1.2.32) =====
+/* ===== style.css (v1.2.33) =====
+ * v1.2.33: D-day 날짜 줄 분리 및 요일 표시 공간 확보.
  * v1.2.32: D-day 배너 및 반응형 카드.
  * v1.2.31: 시간표 조회 범위 수정, 기존 스타일 변경 없음.
  * v1.2.30: 교실 JS 수정, 기존 스타일 변경 없음.
@@ -419,3 +420,10 @@ ul.card-list{display:flex;flex-direction:column;gap:10px}.card-list:empty::after
 .hero-dday-card small{color:#b2c5e4;font-size:12px}.hero-dday-card strong{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}.hero-dday-card time{color:#a5b8ce;font-size:11px}
 #ddList .row{flex-wrap:wrap}#eDday{width:auto}
 @media(max-width:900px){.hero-card:has(.hero-ddays:not([hidden])){flex-direction:column;align-items:stretch;gap:16px}.hero-ddays{width:100%}.hero-dday-card{flex:1;width:auto}}
+
+/* v1.2.33 D-day 날짜 */
+.hero-dday-card{width:164px}
+.hero-dday-dates{display:flex;flex-direction:column;gap:3px;align-items:center}
+.hero-dday-dates time{white-space:nowrap;font-size:11px;letter-spacing:-.2px}
+@media(max-width:900px){.hero-dday-card{width:auto}}
+@media(max-width:360px){.hero-dday-dates time{font-size:10px}.hero-dday-card{padding-inline:5px}}
