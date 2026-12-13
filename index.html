@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- index.html - v1.2.31
+<!-- index.html - v1.2.32
+  v1.2.32: 메인 배너 D-day 및 관리 기능.
   v1.2.31: 학교·학년·반별 시간표 추가 설정 분리.
   v1.2.30: 교실 모드 첫 화면 아래로 다가오는 일정 이동.
   v1.2.28: 교실 모드 급식 왼쪽/시간표 오른쪽 및 높이 수정.
@@ -15,7 +16,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#08111f" />
   <title>부광고 웹 한국</title>
-  <link rel="stylesheet" href="style.css?v=1.2.31" />
+  <link rel="stylesheet" href="style.css?v=1.2.32" />
 
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -70,7 +71,7 @@
 
       <div class="sidebar-foot">
         <span class="status-dot"></span>
-        <span>사이트 버전 v1.2.31</span>
+        <span>사이트 버전 v1.2.32</span>
       </div>
     </aside>
 
@@ -96,6 +97,7 @@
             <p>일정, 시험, 수행평가와 숙제를 한 곳에서 확인하세요.</p>
             <div class="hero-quote">“작은 준비가 모여 편한 하루를 만듭니다.”</div>
           </div>
+          <div id="heroDdays" class="hero-ddays" hidden></div>
           <div class="hero-badge" aria-hidden="true">
             <span>오늘의</span>
             <strong>CLASS</strong>
@@ -220,6 +222,7 @@
               <div class="f"><label class="label">종료일</label><input id="eEnd" type="date"></div>
               <div class="f"><label class="label">교시 시작</label><select id="ePStart"><option value="">선택</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
               <div class="f"><label class="label">교시 끝</label><select id="ePEnd"><option value="">선택</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+              <div class="f col-span-12"><label><input id="eDday" type="checkbox"> 메인 배너에 D-day 표시</label></div>
               <div class="f col-end"><label class="label">&nbsp;</label><button id="eAddBtn" class="btn btn--primary w-full">+ 추가</button></div>
             </div>
           </div>
@@ -290,6 +293,7 @@
         <section id="panel_admin" class="sec panel editor-only">
           <div class="section-head"><div class="section-title-wrap"><span class="section-icon red">🛡️</span><div><span class="section-kicker">MANAGEMENT</span><h2>관리</h2></div></div></div>
           <div class="section-body admin-stack">
+            <div class="admin-box"><div class="title">D-day 관리</div><div class="task-form"><div class="f"><label class="label" for="ddMode">표시 모드</label><select id="ddMode"><option value="multiple">복수 표시</option><option value="single">단일 표시</option><option value="rotate">자동 전환</option></select></div><div class="f"><label class="label" for="ddInterval">전환 간격(초)</label><input id="ddInterval" type="number" min="3" max="60" value="5"></div><div class="f"><button id="ddSaveSettings" class="btn" type="button">설정 저장</button></div><div class="f"><button id="ddAdd" class="btn btn--primary" type="button">+ D-day 추가</button></div></div><ul id="ddList" class="card-list"></ul><div id="ddStatus" class="meta" role="status"></div></div>
             <div class="admin-box">
               <div class="title">선택과목 / 이동수업 설정</div>
               <div class="meta">NEIS의 최종 과목명을 기준으로 이동수업 정보를 자동 표시합니다. 교시가 바뀌어도 과목을 따라갑니다.</div>
@@ -346,7 +350,7 @@
         </section>
 
         <footer class="site-footer">
-          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.31</span>
+          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.32</span>
         </footer>
       </main>
     </div>
@@ -354,6 +358,6 @@
 
   <button id="mobileMenuBackdrop" class="mobile-menu-backdrop" type="button" aria-label="메뉴 닫기"></button>
   <div id="modal-root"></div>
-  <script src="app.js?v=1.2.31"></script>
+  <script src="app.js?v=1.2.32"></script>
 </body>
 </html>
