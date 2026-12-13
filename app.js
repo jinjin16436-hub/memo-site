@@ -1,4 +1,5 @@
-/* app.js - v1.2.31
+/* app.js - v1.2.32
+ * v1.2.32: D-day 배너, 시험 연동 및 관리.
  * v1.2.31: 학교·학년·반별 시간표 추가 설정 분리 및 홈 조회 고정.
  * 홈: 급식/시간표 2열(PC 동일 높이) + 다가오는 일정 PC 최대 8개·모바일 최대 5개.
  * v1.2.30: 교실 모드 종료 시각 판정 수정, 기본 앱 동작 변경 없음.
@@ -623,6 +624,7 @@ const openTaskEditModal = (cat, id, d)=>{
     openModal({
       title: '시험 수정',
       fields: [
+        {key:'showDday',label:'메인 배너 D-day',type:'select',value:d.showDday===true?'yes':'no',options:[{value:'no',label:'숨김'},{value:'yes',label:'표시'}]},
         { key:'name', label:'시험 이름', type:'text', required:true, value: d.name || '', full:true },
         { key:'detail', label:'상세(줄바꿈 가능)', type:'textarea', value: d.detail || '', full:true },
         { key:'start', label:'시작일', type:'date', value: toInputDate(d.startDate) },
@@ -633,6 +635,7 @@ const openTaskEditModal = (cat, id, d)=>{
       onSave: async (v)=>{
         const payload = {
           name: v.name.trim(),
+          showDday: v.showDday==='yes',
           detail: v.detail,
           startDate: v.start ? new Date(v.start) : null,
           endDate:   v.end   ? new Date(v.end)   : null,
@@ -934,6 +937,7 @@ $('#eAddBtn')?.addEventListener('click', async ()=>{
   if(!canEdit) return;
   const payload = {
     name: ($('#eName')?.value || '').trim(),
+    showDday: $('#eDday').checked,
     detail: ($('#eDetail')?.value || ''),
     startDate: $('#eStart').value ? new Date($('#eStart').value) : null,
     endDate:   $('#eEnd').value   ? new Date($('#eEnd').value)   : null,
@@ -944,6 +948,7 @@ $('#eAddBtn')?.addEventListener('click', async ()=>{
   if(!payload.name){ alert('시험 이름을 입력해주세요.'); return; }
   await db.collection(`users/${PUBLIC_UID}/tasks/exams/items`).add(payload);
   ['eName','eDetail','eStart','eEnd','ePStart','ePEnd'].forEach(id=>$('#'+id).value='');
+  $('#eDday').checked=false;
   await safeLoadTasks('exams');
 });
 
@@ -2061,3 +2066,113 @@ setInterval(()=>{
 
 // v1.2.21: 페이지 최초 진입 시 홈/일일/주간 급식을 자동 조회
 loadMealAuto();
+
+
+// ===== v1.2.32 메인 D-day =====
+(()=>{
+  const host=$('#heroDdays'), fallback=$('.hero-badge'), list=$('#ddList');
+  if(!host || !list) return;
+  const ref=db.collection('users/'+PUBLIC_UID+'/settings/ddays/items');
+  const appRef=db.doc('users/'+PUBLIC_UID+'/settings/app');
+  const examRef=db.collection('users/'+PUBLIC_UID+'/tasks/exams/items');
+  const dayMs=86400000;
+  const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+  function dateKey(value){
+    if(!value)return '';
+    if(typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value))return value;
+    const date=value.toDate?value.toDate():new Date(value);
+    if(!Number.isFinite(date.getTime()))return '';
+    const p=Object.fromEntries(fmt.formatToParts(date).map(x=>[x.type,x.value]));
+    return p.year+'-'+p.month+'-'+p.day;
+  }
+  function day(key){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return NaN;
+    const n=Date.parse(key+'T00:00:00Z');
+    return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===key?n/dayMs:NaN;
+  }
+  let custom=[], exams=[], mode='multiple', interval=5, last='';
+  const status=(msg)=>{$('#ddStatus').textContent=msg;};
+  const report=e=>status('오류: '+e.message);
+  const options=(a,b)=>[{value:'yes',label:a},{value:'no',label:b}];
+  function entries(){
+    const today=day(dateKey(new Date()));
+    return [...custom,...exams].filter(x=>x.enabled!==false).map(x=>{
+      const start=day(x.start), end=day(x.end||x.start);
+      return {...x,diff:start-today,elapsed:today-start,finished:today>end,valid:Number.isFinite(start)&&Number.isFinite(end)&&end>=start,multi:end>start};
+    }).filter(x=>x.valid&&(!x.finished||x.hidePast===false)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||Number(a.finished)-Number(b.finished)||(a.pinned&&b.pinned?(Number(a.order)||0)-(Number(b.order)||0):0)||Math.max(0,a.diff)-Math.max(0,b.diff)||(Number(a.order)||0)-(Number(b.order)||0)||a.id.localeCompare(b.id));
+  }
+  function label(x){
+    if(x.diff>0)return 'D-'+x.diff;
+    if(x.finished)return 'D+'+x.elapsed;
+    if(x.multi)return (x.exam?'시험 ':'')+(x.elapsed+1)+'일차';
+    return 'D-DAY';
+  }
+  function render(){
+    const all=entries();
+    let selected=all.slice(0,mode==='multiple'?2:1);
+    if(mode==='rotate'&&all.length)selected=[all[Math.floor(Date.now()/(interval*1000))%all.length]];
+    const key=JSON.stringify(selected);
+    if(key===last)return;
+    last=key;
+    host.hidden=!selected.length;
+    fallback.hidden=!!selected.length;
+    host.replaceChildren();
+    for(const x of selected){
+      const card=el('div',{class:'hero-dday-card'});
+      const name=el('small');name.textContent=x.name;
+      const value=el('strong');value.textContent=label(x);
+      value.style.color=x.finished?'#a5b8ce':x.diff<=1?'#e56767':x.diff<=7?'#e89548':x.diff<=14?'#d4ac36':x.diff<=30?'#32a89a':'#91baff';
+      const date=el('time');date.textContent=x.start+(x.end&&x.end!==x.start?' ~ '+x.end:'');
+      card.append(name,value,date);host.append(card);
+    }
+  }
+  function edit(item){
+    if(!canEdit)return;
+    const x=item||{};
+    openModal({title:item?'D-day 수정':'D-day 추가',fields:[
+      {key:'name',label:'이름',required:true,value:x.name||'',full:true},
+      {key:'start',label:'목표일 / 시작일',type:'date',required:true,value:x.start||''},
+      {key:'end',label:'종료일 (선택)',type:'date',value:x.end||''},
+      {key:'pinned',label:'고정 표시',type:'select',value:x.pinned?'yes':'no',options:options('고정','일반')},
+      {key:'enabled',label:'표시 여부',type:'select',value:x.enabled===false?'no':'yes',options:options('표시','숨김')},
+      {key:'hidePast',label:'종료 후',type:'select',value:x.hidePast===false?'no':'yes',options:options('자동 숨김','계속 표시')},
+      {key:'exam',label:'시험 기간 표시',type:'select',value:x.exam?'yes':'no',options:options('시험','일반 일정')},
+      {key:'order',label:'표시 순서 (작을수록 우선)',type:'number',min:0,max:999,value:x.order??0}
+    ],onSave:async v=>{
+      if(!canEdit)throw Error('권한이 없습니다.');
+      const order=Number(v.order);
+      if(!v.name.trim()||!Number.isFinite(day(v.start))||(v.end&&(!Number.isFinite(day(v.end))||day(v.end)<day(v.start)))||!Number.isInteger(order)||order<0||order>999)throw Error('이름, 날짜 및 표시 순서를 확인해주세요.');
+      const payload={name:v.name.trim(),start:v.start,end:v.end||v.start,pinned:v.pinned==='yes',enabled:v.enabled==='yes',hidePast:v.hidePast==='yes',exam:v.exam==='yes',order};
+      if(item)await ref.doc(item.id).set(payload,{merge:true});else await ref.add(payload);
+    }});
+  }
+  function renderList(){
+    list.replaceChildren();
+    for(const x of [...custom].sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0))){
+      const li=el('li',{class:'task'}), title=el('div',{class:'title'}), meta=el('div',{class:'meta'}), row=el('div',{class:'row'});
+      title.textContent=x.name;
+      meta.textContent=[x.start,x.end!==x.start?x.end:'',x.pinned?'고정':'일반',x.enabled===false?'숨김':'표시','순서 '+(x.order||0)].filter(Boolean).join(' · ');
+      const modify=el('button',{class:'btn',type:'button'});modify.textContent='수정';modify.onclick=()=>edit(x);
+      const remove=el('button',{class:'btn',type:'button'});remove.textContent='삭제';remove.onclick=async()=>{if(canEdit&&confirm('삭제할까요?'))try{await ref.doc(x.id).delete();}catch(e){report(e);}};
+      row.append(modify,remove);li.append(title,meta,row);list.append(li);
+    }
+    if(!custom.length)list.textContent='등록된 D-day가 없습니다. 수능 등 주요 일정을 추가하세요.';
+  }
+  $('#ddAdd').onclick=()=>edit();
+  $('#ddSaveSettings').onclick=async()=>{
+    if(!canEdit)return;
+    const seconds=Number($('#ddInterval').value);
+    if(!Number.isInteger(seconds)||seconds<3||seconds>60){status('전환 간격은 3~60초로 입력해주세요.');return;}
+    try{await appRef.set({ddayMode:$('#ddMode').value,ddayInterval:seconds},{merge:true});status('설정 저장 완료');}catch(e){report(e);}
+  };
+  ref.onSnapshot(snap=>{custom=snap.docs.map(d=>({...d.data(),id:d.id}));renderList();render();},report);
+  examRef.onSnapshot(snap=>{exams=snap.docs.filter(d=>d.data().showDday===true).map(d=>{const x=d.data();return {id:'exam:'+d.id,name:x.name||'시험',start:dateKey(x.startDate||x.endDate),end:dateKey(x.endDate||x.startDate),exam:true};});render();},report);
+  appRef.onSnapshot(snap=>{
+    const x=snap.data()||{};
+    mode=['single','multiple','rotate'].includes(x.ddayMode)?x.ddayMode:'multiple';
+    interval=Number.isInteger(x.ddayInterval)&&x.ddayInterval>=3&&x.ddayInterval<=60?x.ddayInterval:5;
+    $('#ddMode').value=mode;$('#ddInterval').value=interval;render();
+  },report);
+  setInterval(render,1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
+})();
