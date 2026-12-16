@@ -1,3 +1,4 @@
+/* classroom.css - v1.2.36: 다가오는 휴일 라벨 색상 추가. */
 /* classroom.css - v1.2.35: 관리자 수정 과목 및 배지 개선. */
 /* v1.2.30: 화면 높이에 따라 일정 시작 위치 확보; 기존 급식·시간표 유지. */
 :root{color-scheme:dark;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#08111f;color:#f3f7ff}
@@ -44,6 +45,7 @@ h2{margin:0;font-size:clamp(20px,1.6vw,29px)}
 .upcoming-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .upcoming-item{background:#14283f;border:1px solid #304761;border-radius:12px;padding:14px;min-width:0}
 .upcoming-label{color:#bcd7f7;font-weight:800;font-size:12px}
+.upcoming-label.upcoming-holidays{color:#86efac}
 .upcoming-title{margin-top:7px;font-size:clamp(14px,1.1vw,18px);font-weight:780;overflow-wrap:anywhere}
 .upcoming-date{margin-top:7px;color:#a9bdd4;font-size:12px}
 .empty{padding:22px;color:#b1c3d8;border:1px dashed #3b5370;border-radius:12px;grid-column:1/-1}

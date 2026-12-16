@@ -1,4 +1,5 @@
-/* classroom.js - v1.2.35
+/* classroom.js - v1.2.36
+ * v1.2.36: 다가오는 일정에 휴일 추가.
  * v1.2.35: 관리자 수정 과목 강조 및 수행/숙제 배지.
  * v1.2.30: 교시 종료 정각부터 다음 수업으로 전환하도록 경계 조건 수정.
  * v1.2.29: 화면 높이에 맞춰 일정 카드의 윗부분을 첫 화면 아래로 배치.\n * v1.2.28: 급식/시간표 좌우 배치와 카드 높이 조정은 HTML/CSS만 변경.
@@ -151,13 +152,13 @@ async function workerFetch(endpoint,date,params=''){
 }
 function upcomingItems(){
  const todayParts=koreaParts(),today=new Date(todayParts.year,todayParts.month-1,todayParts.day,12);
- const labels={schedules:'일정',exams:'시험',tasks:'수행',homeworks:'숙제'};
+ const labels={schedules:'일정',holidays:'휴일',exams:'시험',tasks:'수행',homeworks:'숙제'};
  const entries=upcoming.flatMap(({cat,items})=>items.map(data=>({cat,data,end:toDate(data.endDate||data.startDate)})))
  .filter(e=>e.end&&e.end>=today).sort((a,b)=>a.end-b.end).slice(0,8);
  $('upcomingList').innerHTML=entries.length?entries.map(({cat,data,end})=>{
-  const name=cat==='exams'?(data.name||'시험'):cat==='schedules'?(data.title||'일정'):[data.subject,data.content].filter(Boolean).join(' · ');
+  const name=cat==='exams'?(data.name||'시험'):(cat==='schedules'||cat==='holidays')?(data.title||labels[cat]):[data.subject,data.content].filter(Boolean).join(' · ');
   const days=Math.round((end-today)/86400000);
-  return `<div class="upcoming-item"><span class="upcoming-label">${labels[cat]} · ${days===0?'D-DAY':`D-${days}`}</span><div class="upcoming-title">${escapeHTML(name||labels[cat])}</div><div class="upcoming-date">${escapeHTML(formatDate(end))}</div></div>`;
+  return `<div class="upcoming-item"><span class="upcoming-label upcoming-${cat}">${labels[cat]} · ${days===0?'D-DAY':`D-${days}`}</span><div class="upcoming-title">${escapeHTML(name||labels[cat])}</div><div class="upcoming-date">${escapeHTML(formatDate(end))}</div></div>`;
  }).join(''):'<div class="empty">예정된 일정이 없습니다.</div>';
 }
 async function refresh(){
@@ -168,12 +169,12 @@ async function refresh(){
  text('timetableDate',formatDate(date));text('mealDate',formatDate(date));
  try{
   // 일부 Firestore/NEIS 요청이 실패해도 성공한 다른 영역은 표시합니다.
-  const paths=['settings/timetableSubjects/items','settings/timetableLocations/items','settings/timetableOverrides/items','tasks/tasks/items','tasks/homeworks/items','tasks/schedules/items','tasks/exams/items'];
+  const paths=['settings/timetableSubjects/items','settings/timetableLocations/items','settings/timetableOverrides/items','tasks/tasks/items','tasks/homeworks/items','tasks/schedules/items','tasks/exams/items','tasks/holidays/items'];
   const fetched=await Promise.allSettled(paths.map(getDocs));
   const success=(index,old=[])=>fetched[index].status==='fulfilled'?fetched[index].value:old;
   subjectRules=success(0,subjectRules);locationRules=success(1,locationRules);overrides=success(2,overrides);
   tasks=success(3,tasks);homeworks=success(4,homeworks);
-  const cats=['schedules','exams','tasks','homeworks'],catIndexes=[5,6,3,4];
+  const cats=['schedules','holidays','exams','tasks','homeworks'],catIndexes=[5,7,6,3,4];
   upcoming=cats.map((cat,i)=>({cat,items:success(catIndexes[i],upcoming.find(x=>x.cat===cat)?.items||[])}));
   upcomingItems();
   const results=await Promise.allSettled([

@@ -1,4 +1,5 @@
-/* app.js - v1.2.35
+/* app.js - v1.2.36
+ * v1.2.36: 다가오는 일정에 휴일 추가.
  * v1.2.35: 교실 모드 개선, 일반 화면 동작 유지.
  * v1.2.34: 관리자 수정 과목 강조 및 수행/숙제 배지.
  * v1.2.33: D-day 날짜에 요일 추가 및 기간 두 줄 표시.
@@ -744,6 +745,7 @@ const summaryStatusText = (d={})=>{
 const summaryItemTitle = (cat,d={})=>{
   if(cat === 'exams') return d.name || '시험';
   if(cat === 'schedules') return d.title || '일정';
+  if(cat === 'holidays') return d.title || '휴일';
   if(cat === 'tasks' || cat === 'homeworks') {
     const subject = (d.subject || '').trim();
     const content = (d.content || '').trim();
@@ -753,11 +755,11 @@ const summaryItemTitle = (cat,d={})=>{
 };
 
 // 각 탭에서 이미 읽은 데이터를 합쳐 홈의 다가오는 일정을 갱신합니다.
-const upcomingCache = { schedules:null, exams:null, tasks:null, homeworks:null };
+const upcomingCache = { schedules:null, holidays:null, exams:null, tasks:null, homeworks:null };
 const renderHomeUpcoming = ()=>{
   const host = $('#homeUpcomingList');
   if(!host) return;
-  const labels = {schedules:'일정', exams:'시험', tasks:'수행', homeworks:'숙제'};
+  const labels = {schedules:'일정', holidays:'휴일', exams:'시험', tasks:'수행', homeworks:'숙제'};
   const entries = Object.entries(upcomingCache).flatMap(([cat,docs])=>
     (docs || []).map(({data})=>({cat, data:data||{}}))
   ).filter(({data})=>{
