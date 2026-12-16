@@ -1,4 +1,5 @@
-/* ===== style.css (v1.2.35) =====
+/* ===== style.css (v1.2.36) =====
+ * v1.2.36: 다가오는 휴일 라벨 색상 추가.
  * v1.2.35: 교실 모드 개선, 일반 화면 동작 유지.
  * v1.2.34: 관리자 수정 과목 하늘색 및 수행/숙제 배지.
  * v1.2.33: D-day 날짜 줄 분리 및 요일 표시 공간 확보.
@@ -368,6 +369,7 @@ ul.card-list{display:flex;flex-direction:column;gap:10px}.card-list:empty::after
 .upcoming-tasks { color:#d8b4fe; }
 .upcoming-homeworks { color:#fdba74; }
 .upcoming-exams { color:#fda4af; }
+.upcoming-holidays { color:#86efac; }
 .upcoming-dday { font-size:12px; font-weight:800; color:#93c5fd; white-space:nowrap; }
 .upcoming-name { font-size:14px; font-weight:750; color:#f1f5ff; overflow-wrap:anywhere; margin-top:6px; }
 .upcoming-date { font-size:12px; color:#8fa6c3; margin-top:5px; }
