@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- index.html - v1.2.36
+<!-- index.html - v1.2.37
+  v1.2.37: 시험 등록 상세 입력란 줄바꿈 지원.
   v1.2.36: 다가오는 일정에 휴일 추가.
   v1.2.35: 교실 모드 시간표 강조 및 배지 통일.
   v1.2.34: 관리자 수정 시간표 강조 및 수행/숙제 배지 개선.
@@ -20,7 +21,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#08111f" />
   <title>부광고 웹 한국</title>
-  <link rel="stylesheet" href="style.css?v=1.2.36" />
+  <link rel="stylesheet" href="style.css?v=1.2.37" />
 
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -75,7 +76,7 @@
 
       <div class="sidebar-foot">
         <span class="status-dot"></span>
-        <span>사이트 버전 v1.2.36</span>
+        <span>사이트 버전 v1.2.37</span>
       </div>
     </aside>
 
@@ -218,14 +219,14 @@
           <div class="section-head"><div class="section-title-wrap"><span class="section-icon red">🧪</span><div><span class="section-kicker">EXAM</span><h2>시험</h2></div></div></div>
           <div class="section-body">
             <ul id="list_exam" class="card-list"></ul>
-            <div class="editor-only task-form">
+            <div class="editor-only task-form layout-3row">
               <div class="form-heading col-span-12">새 시험 등록</div>
-              <div class="f col-span-6"><label class="label">시험 이름</label><input id="eName" placeholder="예: 2학기 중간고사"></div>
-              <div class="f col-span-6"><label class="label">상세</label><input id="eDetail" placeholder="예: 범위/유의사항 등"></div>
-              <div class="f"><label class="label">시작일</label><input id="eStart" type="date"></div>
-              <div class="f"><label class="label">종료일</label><input id="eEnd" type="date"></div>
-              <div class="f"><label class="label">교시 시작</label><select id="ePStart"><option value="">선택</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
-              <div class="f"><label class="label">교시 끝</label><select id="ePEnd"><option value="">선택</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+              <div class="f col-span-12"><label class="label">시험 이름</label><input id="eName" placeholder="예: 2학기 중간고사"></div>
+              <div class="f r2-detail"><label class="label" for="eDetail">상세</label><textarea id="eDetail" placeholder="범위/유의사항 등 (줄바꿈 가능)"></textarea></div>
+              <div class="f r3-item"><label class="label">시작일</label><input id="eStart" type="date"></div>
+              <div class="f r3-item"><label class="label">종료일</label><input id="eEnd" type="date"></div>
+              <div class="f r3-item"><label class="label">교시 시작</label><select id="ePStart"><option value="">선택</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+              <div class="f r3-item"><label class="label">교시 끝</label><select id="ePEnd"><option value="">선택</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
               <div class="f col-span-12"><label><input id="eDday" type="checkbox"> 메인 배너에 D-day 표시</label></div>
               <div class="f col-end"><label class="label">&nbsp;</label><button id="eAddBtn" class="btn btn--primary w-full">+ 추가</button></div>
             </div>
@@ -354,7 +355,7 @@
         </section>
 
         <footer class="site-footer">
-          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.36</span>
+          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.37</span>
         </footer>
       </main>
     </div>
@@ -362,6 +363,6 @@
 
   <button id="mobileMenuBackdrop" class="mobile-menu-backdrop" type="button" aria-label="메뉴 닫기"></button>
   <div id="modal-root"></div>
-  <script src="app.js?v=1.2.36"></script>
+  <script src="app.js?v=1.2.37"></script>
 </body>
 </html>
