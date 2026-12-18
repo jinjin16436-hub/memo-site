@@ -1,4 +1,5 @@
-/* classroom.js - v1.2.36
+/* classroom.js - v1.2.38
+ * v1.2.38: 기본 주간 시간표와 NEIS 비교 및 변경 자동 강조.
  * v1.2.36: 다가오는 일정에 휴일 추가.
  * v1.2.35: 관리자 수정 과목 강조 및 수행/숙제 배지.
  * v1.2.30: 교시 종료 정각부터 다음 수업으로 전환하도록 경계 조건 수정.
@@ -28,7 +29,7 @@ function adjustUpcomingGap(){
 window.addEventListener('resize',adjustUpcomingGap);
 const classTimes=[['08:50','09:40'],['09:50','10:40'],['10:50','11:40'],['11:50','12:40'],['13:40','14:30'],['14:40','15:30'],['15:45','16:35']];
 let db, classRows=[],classDateKey='',lastDataDate='',lastRender=0,refreshing=false;
-let subjectRules=[],locationRules=[],overrides=[],tasks=[],homeworks=[],upcoming=[];
+let subjectRules=[],locationRules=[],overrides=[],tasks=[],homeworks=[],upcoming=[],weeklyBaseline={};
 const formatDate=d=>`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${weekdays[d.getDay()]})`;
 const ymd=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -102,13 +103,28 @@ function toDate(value){
 function badge(items,date,period,subject,label,cls){
  return matchesTask(items,date,period,subject)?`<span class="badge ${cls}">${label}</span>`:'';
 }
+// 기본 시간표는 NEIS의 기존 과목을 바꾸지 않고 차이만 표시합니다.
+function markBaselineChanges(rows,date){
+ const day=date.getDay();
+ if(day<1||day>5)return rows;
+ const holidays=upcoming.find(x=>x.cat==='holidays')?.items||[];
+ if(holidays.some(h=>{
+  const from=toDate(h.startDate||h.endDate),to=toDate(h.endDate||h.startDate);
+  return from&&to&&date>=from&&date<=to;
+ }))return rows;
+ return rows.map(row=>{
+  const expected=weeklyBaseline[`${day}-${Number(row.PERIO||row.ORD)}`];
+  const actual=row.ITRT_CNTNT||row.SUBJECT||row.TI_NM||'';
+  return {...row,_baselineChanged:typeof expected==='string'&&!!normalized(expected)&&!!normalized(actual)&&normalized(expected)!==normalized(actual)};
+ });
+}
 function applyOverrides(rows,date){
  const result=rows.map(r=>({...r}));
  for(const item of overrides.filter(x=>x.date===iso(date))){
   const p=Number(item.period),index=result.findIndex(x=>Number(x.PERIO||x.ORD)===p);
   if(item.action==='delete'){if(index>=0)result.splice(index,1);continue;}
   if(!String(item.subject||'').trim())continue;
-  const row={...(index>=0?result[index]:{}),PERIO:String(p),ITRT_CNTNT:item.subject,SUBJECT:item.subject,TI_NM:item.subject,_manualOverride:true};
+  const row={...(index>=0?result[index]:{}),PERIO:String(p),ITRT_CNTNT:item.subject,SUBJECT:item.subject,TI_NM:item.subject,_manualOverride:true,_baselineChanged:false};
   if(index>=0)result[index]=row;else result.push(row);
  }
  return result.sort((a,b)=>Number(a.PERIO||a.ORD)-Number(b.PERIO||b.ORD));
@@ -119,10 +135,10 @@ function timetableHTML(row,date){
  const place=locationRules.find(x=>x.enabled!==false&&String(x.subject||'').trim()===name)?.location;
  const aName=String(alt?.alternateSubject||'');
  const time=classTimes[p-1]?.join('–')||'';
- return `<div class="period" data-period="${p}">
+ return `<div class="period${row._baselineChanged?' timetable-changed':''}" data-period="${p}">
   <span class="period-number">${escapeHTML(p)}교시</span>
   <div class="period-body">
-   <div class="period-name"><span${row._manualOverride ? ' class="manual-subject"' : ''}>${escapeHTML(name)}</span>${badge(tasks,date,p,name,'수행','performance')}${badge(homeworks,date,p,name,'숙제','homework')}</div>
+   <div class="period-name"><span${(row._manualOverride||row._baselineChanged) ? ' class="manual-subject"' : ''}>${escapeHTML(name)}</span>${row._baselineChanged?'<span class="badge change">변경</span>':''}${badge(tasks,date,p,name,'수행','performance')}${badge(homeworks,date,p,name,'숙제','homework')}</div>
    ${place?`<div class="period-location">장소: ${escapeHTML(place)}</div>`:''}
    ${alt?`<div class="period-alternate">${escapeHTML(alt.moveClass||'이동수업')} · ${escapeHTML(aName)}${badge(tasks,date,p,aName,'수행','performance')}${badge(homeworks,date,p,aName,'숙제','homework')}</div>`:''}
   </div><span class="period-time">${time}</span></div>`;
@@ -172,7 +188,12 @@ async function refresh(){
   const paths=['settings/timetableSubjects/items','settings/timetableLocations/items','settings/timetableOverrides/items','tasks/tasks/items','tasks/homeworks/items','tasks/schedules/items','tasks/exams/items','tasks/holidays/items'];
   const fetched=await Promise.allSettled(paths.map(getDocs));
   const success=(index,old=[])=>fetched[index].status==='fulfilled'?fetched[index].value:old;
-  subjectRules=success(0,subjectRules);locationRules=success(1,locationRules);overrides=success(2,overrides);
+  subjectRules=success(0,subjectRules);locationRules=success(1,locationRules);
+   if(fetched[2].status==='fulfilled'){
+    const settings=fetched[2].value, baseline=settings.find(x=>x.id==='weekly-baseline');
+    weeklyBaseline=baseline?.kind==='weeklyBaseline'&&baseline.subjects&&typeof baseline.subjects==='object'&&!Array.isArray(baseline.subjects)?baseline.subjects:{};
+    overrides=settings.filter(x=>x.id!=='weekly-baseline');
+   }else weeklyBaseline={};
   tasks=success(3,tasks);homeworks=success(4,homeworks);
   const cats=['schedules','holidays','exams','tasks','homeworks'],catIndexes=[5,7,6,3,4];
   upcoming=cats.map((cat,i)=>({cat,items:success(catIndexes[i],upcoming.find(x=>x.cat===cat)?.items||[])}));
@@ -181,7 +202,7 @@ async function refresh(){
    workerFetch('timetable',date,`&grade=${grade}&classNm=${classNm}`),
    workerFetch('meal',date)
   ]);
-  if(results[0].status==='fulfilled')renderTimetable(applyOverrides(results[0].value,date),date);
+  if(results[0].status==='fulfilled')renderTimetable(applyOverrides(markBaselineChanges(results[0].value,date),date),date);
   else{$('timetableList').innerHTML=`<div class="empty">시간표 조회 실패: ${escapeHTML(results[0].reason?.message||'오류')}</div>`;classRows=[];}
   if(results[1].status==='fulfilled')$('mealList').innerHTML=results[1].value.length?results[1].value.map(mealEntry).join(''):'<div class="empty">해당 날짜에는 급식 정보가 없습니다.</div>';
   else $('mealList').innerHTML=`<div class="empty">급식 조회 실패: ${escapeHTML(results[1].reason?.message||'오류')}</div>`;

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- index.html - v1.2.37
+<!-- index.html - v1.2.38
+  v1.2.38: 기본 주간 시간표 등록 및 NEIS 변경 자동 강조.
   v1.2.37: 시험 등록 상세 입력란 줄바꿈 지원.
   v1.2.36: 다가오는 일정에 휴일 추가.
   v1.2.35: 교실 모드 시간표 강조 및 배지 통일.
@@ -21,7 +22,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#08111f" />
   <title>부광고 웹 한국</title>
-  <link rel="stylesheet" href="style.css?v=1.2.37" />
+  <link rel="stylesheet" href="style.css?v=1.2.38" />
 
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -76,7 +77,7 @@
 
       <div class="sidebar-foot">
         <span class="status-dot"></span>
-        <span>사이트 버전 v1.2.37</span>
+        <span>사이트 버전 v1.2.38</span>
       </div>
     </aside>
 
@@ -147,6 +148,7 @@
           </div>
           <div id="todayTimetableMeta" class="today-timetable-meta">시간표를 자동으로 불러오는 중...</div>
           <div id="todayTimetableList" class="today-timetable-list" aria-live="polite"></div>
+          <p class="meta timetable-change-note">※ NEIS 제공 시간표 기준이며, 학교 사정에 따라 실제 시간표가 변경될 수 있습니다.</p>
         </section>
           <section class="today-timetable-card upcoming-home" aria-labelledby="upcomingTitle">
             <div class="today-timetable-head">
@@ -280,6 +282,7 @@
               <div class="f col-end"><label class="label">&nbsp;</label><button id="ttBtn" class="btn btn--primary w-full">불러오기</button></div>
             </div>
             <ul id="ttList" class="card-list timetable-list"></ul>
+            <p class="meta timetable-change-note">※ NEIS 제공 시간표 기준이며, 학교 사정에 따라 실제 시간표가 변경될 수 있습니다.</p>
             <div class="meta hint">* env.js의 <code>NEIS_PROXY_BASE</code>에 Worker URL을 넣어야 동작합니다.</div>
           </div>
         </section>
@@ -325,6 +328,17 @@
             </div>
 
             <div class="admin-box">
+              <div class="title">기본 주간 시간표 · 2학년 2반</div>
+              <div class="meta">NEIS에 표시되는 기준 과목명을 요일별로 입력하세요. 다른 과목이 조회되면 자동으로 <span class="timetable-change-badge">변경</span> 표시합니다. 빈 칸은 비교하지 않습니다.</div>
+              <div id="baselineGrid" class="baseline-grid"></div>
+              <div class="row baseline-actions">
+                <button id="baselineSave" class="btn btn--primary" type="button" disabled>기본 시간표 저장</button>
+                <button id="baselineClear" class="btn" type="button" disabled>전체 비우기</button>
+              </div>
+              <div id="baselineStatus" class="meta" role="status">기본 시간표를 불러오는 중...</div>
+            </div>
+
+            <div class="admin-box">
               <div class="title">이번 주 시간표 수정</div>
               <div class="meta">날짜와 교시를 지정해 NEIS 시간표를 임시로 변경합니다. 해당 날짜에만 적용됩니다.</div>
               <div class="task-form timetable-admin-form">
@@ -355,7 +369,7 @@
         </section>
 
         <footer class="site-footer">
-          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.37</span>
+          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.38</span>
         </footer>
       </main>
     </div>
@@ -363,6 +377,6 @@
 
   <button id="mobileMenuBackdrop" class="mobile-menu-backdrop" type="button" aria-label="메뉴 닫기"></button>
   <div id="modal-root"></div>
-  <script src="app.js?v=1.2.37"></script>
+  <script src="app.js?v=1.2.38"></script>
 </body>
 </html>
