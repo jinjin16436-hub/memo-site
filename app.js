@@ -1,4 +1,5 @@
-/* app.js - v1.2.37
+/* app.js - v1.2.38
+ * v1.2.38: 기본 주간 시간표 등록 및 NEIS 변경 자동 강조.
  * v1.2.37: 시험 등록 상세 textarea 연동, 기존 줄바꿈 저장 및 표시 로직 유지.
  * v1.2.36: 다가오는 일정에 휴일 추가.
  * v1.2.35: 교실 모드 개선, 일반 화면 동작 유지.
@@ -15,7 +16,7 @@
  * 기존 Firestore 실시간 조회 결과를 일정 미리보기에 재사용 (추가 요청 없음).
  * 기존 Google Popup 로그인, Firestore 권한, NEIS 자동/수동 조회,
  * 선택과목/이동수업/수업 장소, 수행평가·숙제 배지, 급식 조회 유지.
- * 시간표 자동 전환·조회 경과 시간·오류 표시는 변경하지 않음.
+ * 기존 시간표 조회 경과 시간을 유지하며, 열린 화면에서 5분마다 NEIS 재조회 및 날짜 전환.
  */
 
 if (!window.firebaseConfig) {
@@ -1178,6 +1179,86 @@ const timetableSubjectsCol = ()=> db.collection(`users/${PUBLIC_UID}/settings/ti
 const timetableLocationsCol = ()=> db.collection(`users/${PUBLIC_UID}/settings/timetableLocations/items`);
 const timetableOverridesCol = ()=> db.collection(`users/${PUBLIC_UID}/settings/timetableOverrides/items`);
 
+// 기존 공개 읽기·관리자/부관리자 쓰기 권한을 재사용하는 별도 고정 문서.
+// 날짜별 임시 수정 목록과는 분리하며 기본 시간표는 실제 수업을 덮어쓰지 않습니다.
+const BASELINE_DOC_ID = 'weekly-baseline';
+const baselineRef = ()=> timetableOverridesCol().doc(BASELINE_DOC_ID);
+let weeklyBaseline = {};
+const baselineGrid = $('#baselineGrid');
+const baselineSave = $('#baselineSave');
+const baselineClear = $('#baselineClear');
+const baselineStatus = $('#baselineStatus');
+let baselineReady = false, baselineSaving = false, baselineDirty = false;
+
+const renderWeeklyBaselineEditor = ()=>{
+  if(!baselineGrid || !canEdit) return;
+  baselineGrid.replaceChildren();
+  for(let day=1;day<=5;day++){
+    const group = el('div',{class:'baseline-day'});
+    const title = el('strong');
+    title.textContent = ['','월요일','화요일','수요일','목요일','금요일'][day];
+    group.appendChild(title);
+    for(let period=1;period<=7;period++){
+      const key = `${day}-${period}`;
+      const label = el('label',{class:'baseline-field'});
+      const caption = el('span');
+      caption.textContent = `${period}교시`;
+      const input = el('input',{type:'text',maxlength:'100',placeholder:'과목명', 'aria-label':`${title.textContent} ${period}교시`});
+      input.dataset.baselineKey = key;
+      input.value = typeof weeklyBaseline[key] === 'string' ? weeklyBaseline[key] : '';
+      label.append(caption,input);
+      group.appendChild(label);
+    }
+    baselineGrid.appendChild(group);
+  }
+  baselineSave.disabled = !baselineReady || !canEdit;
+  baselineClear.disabled = !baselineReady || !canEdit;
+  baselineDirty = false;
+  baselineStatus.textContent = Object.values(weeklyBaseline).some(v=>typeof v==='string' && v.trim())
+    ? '등록된 기본 시간표가 있습니다.' : '등록된 기본 시간표가 없습니다.';
+};
+baselineGrid?.addEventListener('input',()=>{
+  baselineDirty = true;
+  baselineStatus.textContent = '저장되지 않은 변경 사항이 있습니다.';
+});
+baselineClear?.addEventListener('click',()=>{
+  if(!canEdit || !baselineReady || baselineSaving) return;
+  baselineGrid.querySelectorAll('input').forEach(input=>input.value='');
+  baselineDirty = true;
+  baselineStatus.textContent = '입력란을 비웠습니다. 저장하면 자동 비교가 해제됩니다.';
+});
+baselineSave?.addEventListener('click',async()=>{
+  if(!canEdit || !baselineReady || baselineSaving) return;
+  const subjects = {};
+  baselineGrid.querySelectorAll('input[data-baseline-key]').forEach(input=>{
+    const value = input.value.trim();
+    if(value) subjects[input.dataset.baselineKey] = value;
+  });
+  baselineSaving = true;
+  baselineSave.disabled = baselineClear.disabled = true;
+  baselineGrid.querySelectorAll('input').forEach(input=>input.disabled=true);
+  try{
+    await baselineRef().set({kind:'weeklyBaseline',subjects,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    weeklyBaseline = subjects;
+    baselineDirty = false;
+    baselineStatus.textContent = Object.keys(subjects).length ? '기본 시간표를 저장했습니다.' : '기본 시간표를 비웠습니다.';
+    await Promise.allSettled([loadTodayTimetable(),loadTimetableWeek({silent:true})]);
+  }catch(e){
+    baselineStatus.textContent = `저장 오류: ${e.message || e}`;
+  }finally{
+    baselineSaving = false;
+    baselineGrid.querySelectorAll('input').forEach(input=>input.disabled=!canEdit);
+    baselineSave.disabled = baselineClear.disabled = !canEdit || !baselineReady;
+  }
+});
+
+const updateBaselineFromDoc = (doc)=>{
+  const data = doc?.data();
+  weeklyBaseline = data?.kind==='weeklyBaseline' && data.subjects && typeof data.subjects==='object' && !Array.isArray(data.subjects)
+    ? data.subjects : {};
+};
+
+
 const refreshTimetableViews = async ()=>{
   await Promise.allSettled([
     loadTodayTimetable(),
@@ -1196,7 +1277,10 @@ const loadTimetableManagementData = async ()=>{
 
     timetableSubjectRules = subjectSnap.docs.map(doc=>({ id:doc.id, ...doc.data() }));
     timetableLocationRules = locationSnap.docs.map(doc=>({ id:doc.id, ...doc.data() }));
-    timetableOverrides = overrideSnap.docs.map(doc=>({ id:doc.id, ...doc.data() }));
+    updateBaselineFromDoc(overrideSnap.docs.find(doc=>doc.id===BASELINE_DOC_ID));
+    timetableOverrides = overrideSnap.docs.filter(doc=>doc.id!==BASELINE_DOC_ID).map(doc=>({ id:doc.id, ...doc.data() }));
+    baselineReady = true;
+    if(!baselineDirty && !baselineSaving && canEdit) renderWeeklyBaselineEditor();
 
     timetableSubjectRules.sort((a,b)=> String(a.baseSubject||'').localeCompare(String(b.baseSubject||''), 'ko'));
     timetableLocationRules.sort((a,b)=> String(a.subject||'').localeCompare(String(b.subject||''), 'ko'));
@@ -1210,6 +1294,11 @@ const loadTimetableManagementData = async ()=>{
     renderTimetableOverrides();
   }catch(e){
     console.error('시간표 관리 데이터 로드 오류:', e);
+    weeklyBaseline = {};
+    baselineReady = false;
+    if(baselineSave) baselineSave.disabled = true;
+    if(baselineClear) baselineClear.disabled = true;
+    if(baselineStatus) baselineStatus.textContent = `기본 시간표 불러오기 오류: ${e.message || e}`;
     if(tsStatus) tsStatus.textContent = `불러오기 오류: ${e.message || e}`;
     if(tlStatus) tlStatus.textContent = `불러오기 오류: ${e.message || e}`;
     if(toStatus) toStatus.textContent = `불러오기 오류: ${e.message || e}`;
@@ -1590,6 +1679,7 @@ const isWeekendDate = (date)=> date.getDay() === 0 || date.getDay() === 6;
 
 const getJSON = async (url)=>{
   const r = await fetch(url,{
+    cache:'no-store',
     headers:{
       'Accept':'application/json'
     }
@@ -1602,12 +1692,10 @@ const getJSON = async (url)=>{
   try{
     const data = JSON.parse(text);
 
-    // 정상적인 JSON 응답이면 상태 코드와 관계없이 호출부에서 처리합니다.
-    // 다만 JSON 안에 명시적인 error/message가 있고 HTTP도 실패라면
-    // 디버깅이 쉽도록 메시지를 보존합니다.
-    if(!r.ok && data && !Array.isArray(data.rows)) {
-      const message = data.error || data.message || data.RESULT?.MESSAGE;
-      if(message) throw new Error(`${message} (HTTP ${r.status})`);
+    // HTTP 오류 응답은 변경 감지에 사용하지 않고 메시지를 보존합니다.
+    if(!r.ok) {
+      const message = data?.error || data?.message || data?.RESULT?.MESSAGE || '시간표 조회 실패';
+      throw new Error(`${message} (HTTP ${r.status})`);
     }
 
     return data;
@@ -1656,7 +1744,7 @@ const applyTimetableOverrides = (rows=[], date, config=TIMETABLE_DEFAULTS)=>{
     if(!subject) return;
 
     if(index >= 0){
-      result[index] = { ...result[index], PERIO:String(period), ITRT_CNTNT:subject, SUBJECT:subject, TI_NM:subject, _manualOverride:true };
+      result[index] = { ...result[index], PERIO:String(period), ITRT_CNTNT:subject, SUBJECT:subject, TI_NM:subject, _manualOverride:true, _baselineChanged:false };
     }else{
       result.push({ PERIO:String(period), ITRT_CNTNT:subject, SUBJECT:subject, TI_NM:subject, _manualOverride:true });
     }
@@ -1665,12 +1753,26 @@ const applyTimetableOverrides = (rows=[], date, config=TIMETABLE_DEFAULTS)=>{
   return result;
 };
 
+// 실제 NEIS 응답의 과목을 요일/교시 기준으로 비교한 뒤 수동 수정을 적용합니다.
+const markBaselineChanges = (rows, date, config=TIMETABLE_DEFAULTS)=>{
+  if(!isDefaultClassConfig(config) || isWeekendDate(date)) return rows;
+  if((upcomingCache.holidays || []).some(({data})=>isDateWithinTaskRange(date,data))) return rows;
+  return rows.map(row=>{
+    const period=Number(row.PERIO || row.ORD);
+    const expected=weeklyBaseline[`${date.getDay()}-${period}`];
+    const actual=row.ITRT_CNTNT || row.SUBJECT || row.TI_NM || '';
+    const changed=typeof expected==='string' && !!normalizeSubjectName(expected)
+      && !!normalizeSubjectName(actual) && normalizeSubjectName(expected)!==normalizeSubjectName(actual);
+    return {...row,_baselineChanged:changed};
+  });
+};
 const fetchTimetableDay = async (date, config=getTimetableConfig())=>{
   const ymd = ymdFromDate(date);
   const url = `${PROXY}/api/timetable?schoolName=${encodeURIComponent(config.schoolName)}&ymd=${ymd}&grade=${encodeURIComponent(config.grade)}&classNm=${encodeURIComponent(config.classNm)}`;
   const data = await getJSON(url);
-  const rows = Array.isArray(data.rows) ? data.rows : [];
-  return applyTimetableOverrides(rows, date, config);
+  if(data?.error) throw new Error(data.error);
+  const rows = Array.isArray(data?.rows) ? data.rows : [];
+  return applyTimetableOverrides(markBaselineChanges(rows, date, config), date, config);
 };
 
 const sortTimetableRows = (rows=[])=>{
@@ -1719,9 +1821,10 @@ const renderTTWeek = (items=[], timetableConfig)=>{
       const hasHomework = baseHomework || alternateHomework;
       if(hasPerformance) li.classList.add('timetable-performance');
       if(hasHomework) li.classList.add('timetable-homework');
+      if(r._baselineChanged) li.classList.add('timetable-changed');
 
       li.innerHTML = `
-        <div class="title"><span${r._manualOverride ? ' class="timetable-manual-subject"' : ''}>${escapeHTML(perio)}교시 - ${escapeHTML(name)}</span> ${basePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</div>
+        <div class="title"><span${(r._manualOverride || r._baselineChanged) ? ' class="timetable-manual-subject"' : ''}>${escapeHTML(perio)}교시 - ${escapeHTML(name)}</span> ${r._baselineChanged ? '<span class="timetable-change-badge">변경</span>' : ''}${basePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</div>
         ${location ? `<div class="meta timetable-location">장소: ${escapeHTML(location)}</div>` : ''}
         ${alternate ? `<div class="meta">${escapeHTML(alternate.moveClass)} 이동수업: ${escapeHTML(alternate.alternateSubject)} ${alternatePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${alternateHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</div>` : ''}
       `;
@@ -1763,11 +1866,11 @@ const renderTodayTimetable = (rows=[], date=new Date(), { weekendRedirect=false 
       : false;
     const hasPerformance = basePerformance || alternatePerformance;
     const hasHomework = baseHomework || alternateHomework;
-    const item = el('div',{class:`today-period${hasPerformance ? ' timetable-performance' : ''}${hasHomework ? ' timetable-homework' : ''}`});
+    const item = el('div',{class:`today-period${hasPerformance ? ' timetable-performance' : ''}${hasHomework ? ' timetable-homework' : ''}${r._baselineChanged ? ' timetable-changed' : ''}`});
     item.innerHTML = `
       <span class="period-no">${escapeHTML(perio)}교시</span>
       <div class="period-subject-wrap">
-        <span class="period-subject" title="${escapeHTML(name)}"><span${r._manualOverride ? ' class="timetable-manual-subject"' : ''}>${escapeHTML(name)}</span> ${basePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</span>
+        <span class="period-subject" title="${escapeHTML(name)}"><span${(r._manualOverride || r._baselineChanged) ? ' class="timetable-manual-subject"' : ''}>${escapeHTML(name)}</span> ${r._baselineChanged ? '<span class="timetable-change-badge">변경</span>' : ''}${basePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${baseHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</span>
         ${location ? `<small class="period-location">${escapeHTML(location)}</small>` : ''}
         ${alternate ? `
           <small class="period-alternate">${escapeHTML(alternate.moveClass)} · ${escapeHTML(alternate.alternateSubject)} ${alternatePerformance ? '<span class="timetable-performance-badge">수행</span>' : ''}${alternateHomework ? '<span class="timetable-homework-badge">숙제</span>' : ''}</small>
@@ -1778,8 +1881,10 @@ const renderTodayTimetable = (rows=[], date=new Date(), { weekendRedirect=false 
   });
 };
 
+let todayTimetableRequest = 0;
 const loadTodayTimetable = async ()=>{
   if(!todayTimetableList || !todayTimetableMeta) return;
+  const request = ++todayTimetableRequest;
 
   if(!PROXY){
     todayTimetableMeta.textContent = '시간표 자동 조회를 사용할 수 없습니다.';
@@ -1801,16 +1906,18 @@ const loadTodayTimetable = async ()=>{
   todayTimetableMeta.textContent = `${loadingMessage} (${elapsedText()} 경과)`;
   todayTimetableList.innerHTML = `<div class="today-timetable-empty">불러오는 중...</div>`;
   const elapsedTimer = setInterval(()=>{
-    todayTimetableMeta.textContent = `${loadingMessage} (${elapsedText()} 경과)`;
+    if(request===todayTimetableRequest) todayTimetableMeta.textContent = `${loadingMessage} (${elapsedText()} 경과)`;
   }, 100);
 
   try{
     const rows = await fetchTimetableDay(targetDate, TIMETABLE_DEFAULTS);
     clearInterval(elapsedTimer);
+    if(request!==todayTimetableRequest) return;
     renderTodayTimetable(rows, targetDate, { weekendRedirect });
     todayTimetableMeta.textContent += ` · ${elapsedText()} 소요`;
   }catch(e){
     clearInterval(elapsedTimer);
+    if(request!==todayTimetableRequest) return;
     console.error('오늘 시간표 자동 조회 오류:', e);
     todayTimetableMeta.textContent = `시간표를 불러오지 못했습니다. (${elapsedText()} 소요)`;
     todayTimetableList.innerHTML = `
@@ -1821,6 +1928,7 @@ const loadTodayTimetable = async ()=>{
   }
 };
 
+let weekTimetableRequest = 0;
 const loadTimetableWeek = async ({ silent=false }={})=>{
   if(!PROXY){
     if(!silent) alert('env.js의 NEIS_PROXY_BASE를 설정해주세요(Cloudflare Worker URL).');
@@ -1839,6 +1947,7 @@ const loadTimetableWeek = async ({ silent=false }={})=>{
     return;
   }
 
+  const request = ++weekTimetableRequest;
   if(ttBtn){
     ttBtn.disabled = true;
     ttBtn.textContent = '주간 시간표 불러오는 중...';
@@ -1851,12 +1960,14 @@ const loadTimetableWeek = async ({ silent=false }={})=>{
       rows: await fetchTimetableDay(date, config),
     })));
 
+    if(request!==weekTimetableRequest) return;
     renderTTWeek(items, config);
   }catch(e){
+    if(request!==weekTimetableRequest) return;
     ttList.innerHTML = `<li class="meta">오류: ${escapeHTML(e.message||e)}</li>`;
     console.error('주간 시간표 조회 오류:', e);
   }finally{
-    if(ttBtn){
+    if(ttBtn && request===weekTimetableRequest){
       ttBtn.disabled = false;
       ttBtn.textContent = '다시 불러오기';
     }
@@ -1865,8 +1976,35 @@ const loadTimetableWeek = async ({ silent=false }={})=>{
 
 ttBtn?.addEventListener('click', ()=> loadTimetableWeek());
 
+// 열린 페이지에서도 NEIS 변경을 5분마다 다시 확인합니다.
+// 교실 모드와 동일한 주기이며, 조회할 때마다 기본 시간표도 최신값을 읽습니다.
+let timetableAutoReady = false, timetableAutoBusy = false, timetableAutoKey = '';
+let timetableAutoUpdated = 0;
+setInterval(async ()=>{
+  if(!timetableAutoReady || timetableAutoBusy || baselineSaving || document.hidden) return;
+  const key = dateInputValue(getAutoTimetableDate());
+  if(key===timetableAutoKey && Date.now()-timetableAutoUpdated<5*60*1000) return;
+  timetableAutoBusy = true;
+  try{
+    try{
+      const snapshot = await baselineRef().get();
+      if(baselineSaving || !timetableAutoReady) return;
+      const before = JSON.stringify(weeklyBaseline);
+      updateBaselineFromDoc(snapshot);
+      if(canEdit && !baselineDirty && before!==JSON.stringify(weeklyBaseline)) renderWeeklyBaselineEditor();
+    }catch(e){ weeklyBaseline={}; console.error('기본 시간표 갱신 오류:',e); }
+    if(baselineSaving || !timetableAutoReady) return;
+    await loadTodayTimetable();
+    if($('#panel_timetable')?.classList.contains('active') && !ttBtn?.disabled) await loadTimetableWeek({silent:true});
+    timetableAutoKey=key;
+    timetableAutoUpdated=Date.now();
+  }finally{ timetableAutoBusy=false; }
+},30000);
+
 // ===== 시작 =====
 auth.onAuthStateChanged(async (u)=>{
+  timetableAutoReady = false;
+  baselineDirty = false;
   currentUser = u;
 
   isAdmin = !!(u && ADMIN_UIDS.includes(u.uid));
@@ -1910,6 +2048,9 @@ auth.onAuthStateChanged(async (u)=>{
     loadTodayTimetable(),
     loadTimetableWeek({ silent:true }),
   ]);
+  timetableAutoKey = dateInputValue(getAutoTimetableDate());
+  timetableAutoUpdated = Date.now();
+  timetableAutoReady = true;
 });
 
 
