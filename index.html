@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- index.html - v1.2.38
+<!-- index.html - v1.2.39
+  v1.2.39: 인증 복원 전 로그인 확인 상태 표시 및 로그인 지속성 개선.
   v1.2.38: 기본 주간 시간표 등록 및 NEIS 변경 자동 강조.
   v1.2.37: 시험 등록 상세 입력란 줄바꿈 지원.
   v1.2.36: 다가오는 일정에 휴일 추가.
@@ -22,7 +23,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#08111f" />
   <title>부광고 웹 한국</title>
-  <link rel="stylesheet" href="style.css?v=1.2.38" />
+  <link rel="stylesheet" href="style.css?v=1.2.39" />
 
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -77,7 +78,7 @@
 
       <div class="sidebar-foot">
         <span class="status-dot"></span>
-        <span>사이트 버전 v1.2.38</span>
+        <span>사이트 버전 v1.2.39</span>
       </div>
     </aside>
 
@@ -89,8 +90,8 @@
           <strong>우리 반 통합 관리</strong>
         </div>
         <div class="auth">
-          <span id="userInfo">비로그인 상태</span>
-          <button id="loginBtn" class="btn btn--primary">로그인</button>
+          <span id="userInfo" role="status">로그인 상태 확인 중…</span>
+          <button id="loginBtn" class="btn btn--primary" disabled>로그인 확인 중…</button>
           <button id="logoutBtn" class="btn btn--ghost" style="display:none">로그아웃</button>
         </div>
       </header>
@@ -369,7 +370,7 @@
         </section>
 
         <footer class="site-footer">
-          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.38</span>
+          <strong>https://bghs.kro.kr</strong><span>부광고.웹.한국 · v1.2.39</span>
         </footer>
       </main>
     </div>
@@ -377,6 +378,6 @@
 
   <button id="mobileMenuBackdrop" class="mobile-menu-backdrop" type="button" aria-label="메뉴 닫기"></button>
   <div id="modal-root"></div>
-  <script src="app.js?v=1.2.38"></script>
+  <script src="app.js?v=1.2.39"></script>
 </body>
 </html>

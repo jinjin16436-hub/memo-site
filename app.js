@@ -1,4 +1,5 @@
-/* app.js - v1.2.38
+/* app.js - v1.2.39
+ * v1.2.39: Google Popup 로그인 LOCAL 지속성 명시, 인증 복원 UI 및 안전한 오류 진단.
  * v1.2.38: 기본 주간 시간표 등록 및 NEIS 변경 자동 강조.
  * v1.2.37: 시험 등록 상세 textarea 연동, 기존 줄바꿈 저장 및 표시 로직 유지.
  * v1.2.36: 다가오는 일정에 휴일 추가.
@@ -303,17 +304,78 @@ const initTabs = ()=>{
 };
 
 // ===== 로그인 =====
-loginBtn.addEventListener('click', async ()=>{
-  const provider = new firebase.auth.GoogleAuthProvider();
+// Firebase SDK에만 인증 정보 저장을 맡기고 토큰/UID/이메일/오류 객체를 로그에 남기지 않는다.
+let authRestored = false;
+let authBusy = false;
+let tokenCheckUser = null;
+const authErrorCode = (error)=>{
+  const code = error?.code;
+  return typeof code === 'string' && /^auth\/[a-z0-9-]+$/.test(code) ? code : 'auth/unknown';
+};
+const logAuthError = (stage, error)=>{
+  const code = authErrorCode(error);
+  console.warn('[auth]', stage, code);
+  return code;
+};
+const syncAuthControls = ()=>{
+  loginBtn.disabled = !authRestored || authBusy;
+  logoutBtn.disabled = !authRestored || authBusy;
+  loginBtn.textContent = !authRestored ? '로그인 확인 중…' : authBusy && !currentUser ? '로그인 중…' : '로그인';
+};
 
+// 캐시 토큰이 유효하면 그대로 사용하고, 만료된 경우만 SDK가 갱신한다.
+// 진단 요청은 권한을 변경하거나 직접 로그아웃하지 않는다.
+const checkAuthToken = async (user, stage)=>{
+  if(!user || user !== auth.currentUser || tokenCheckUser === user) return;
+  tokenCheckUser = user;
   try{
-    await auth.signInWithPopup(provider);
+    await user.getIdToken();
   }catch(e){
-    console.error('Google 로그인 오류:', e);
-    alert(`로그인 오류: ${e.message || e}`);
+    logAuthError(stage, e);
+  }finally{
+    if(tokenCheckUser === user) tokenCheckUser = null;
+  }
+};
+document.addEventListener('visibilitychange', ()=>{
+  if(!document.hidden && authRestored && !authBusy){
+    void checkAuthToken(auth.currentUser, 'foreground-token-check');
   }
 });
-logoutBtn.addEventListener('click', async ()=>{ await auth.signOut(); });
+
+loginBtn.addEventListener('click', async ()=>{
+  if(!authRestored || authBusy || auth.currentUser) return;
+  authBusy = true;
+  syncAuthControls();
+  let stage = 'set-persistence';
+  try{
+    // 기본값에 의존하지 않고 브라우저 종료 후에도 유지되는 방식으로 설정한다.
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    stage = 'google-popup';
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await auth.signInWithPopup(provider);
+  }catch(e){
+    const code = logAuthError(stage, e);
+    alert(stage === 'set-persistence'
+      ? `로그인 상태를 저장하도록 설정하지 못했습니다. 브라우저의 사이트 데이터 설정을 확인해주세요. (${code})`
+      : `Google 로그인 오류: ${code}`);
+  }finally{
+    authBusy = false;
+    syncAuthControls();
+  }
+});
+logoutBtn.addEventListener('click', async ()=>{
+  if(!authRestored || authBusy || !auth.currentUser) return;
+  authBusy = true;
+  syncAuthControls();
+  try{
+    await auth.signOut();
+  }catch(e){
+    alert(`로그아웃 오류: ${logAuthError('sign-out', e)}`);
+  }finally{
+    authBusy = false;
+    syncAuthControls();
+  }
+});
 
 // ===== 공지 ON/OFF =====
 const loadNoticeSwitch = async ()=>{
@@ -2005,7 +2067,12 @@ setInterval(async ()=>{
 auth.onAuthStateChanged(async (u)=>{
   timetableAutoReady = false;
   baselineDirty = false;
+  const initialAuthState = !authRestored;
+  authRestored = true;
   currentUser = u;
+  console.info('[auth]', initialAuthState ? 'initial-state' : 'state-changed',
+    u ? 'signed-in' : 'signed-out');
+  void checkAuthToken(u, initialAuthState ? 'restore-token-check' : 'sign-in-token-check');
 
   isAdmin = !!(u && ADMIN_UIDS.includes(u.uid));
   isEditor = !!(u && EDITOR_UIDS.includes(u.uid));
@@ -2021,6 +2088,7 @@ auth.onAuthStateChanged(async (u)=>{
 
   loginBtn.style.display = u ? 'none' : '';
   logoutBtn.style.display = u ? '' : 'none';
+  syncAuthControls();
 
   applyRoleUI();
   initTabs();
